@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Work Hours Salary Calculator</title>
+
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="bg-light">
+
+<div class="container py-4">
+
+    <div class="card shadow">
+
+        <div class="card-body">
+
+            <h3 class="mb-4">
+                Work Hours & Salary Calculator
+            </h3>
+
+            <div class="row g-3 align-items-end">
+
+                <div class="col-md-4">
+
+                    <label class="form-label">
+                        From Date
+                    </label>
+
+                    <input
+                        type="date"
+                        id="fromDate"
+                        class="form-control"
+                    >
+
+                </div>
+
+                <div class="col-md-4">
+
+                    <label class="form-label">
+                        To Date
+                    </label>
+
+                    <input
+                        type="date"
+                        id="toDate"
+                        class="form-control"
+                    >
+
+                </div>
+
+                <div class="col-md-4">
+
+                    <button
+                        class="btn btn-primary w-100"
+                        onclick="generateTable()"
+                    >
+                        Submit
+                    </button>
+
+                </div>
+
+            </div>
+
+            <div id="tableContainer"></div>
+
+        </div>
+
+    </div>
+
+</div>
+
+<script>
+
+    function generateTable(data = null){
+
+        let fromDate = data
+            ? data.fromDate
+            : document.getElementById('fromDate').value;
+
+        let toDate = data
+            ? data.toDate
+            : document.getElementById('toDate').value;
+
+        if(!fromDate || !toDate){
+
+            alert('Please select from and to date');
+
+            return;
+        }
+
+        let start = new Date(fromDate);
+
+        let end = new Date(toDate);
+
+        if(start > end){
+
+            alert('From date should be less than To date');
+
+            return;
+        }
+
+        let rows = '';
+
+        let serial = 1;
+
+        let existingRows = data ? data.rows : {};
+
+        for(
+            let d = new Date(start);
+            d <= end;
+            d.setDate(d.getDate() + 1)
+        ){
+
+            let formattedDate = d.toISOString().split('T')[0];
+
+            let rowData = existingRows[formattedDate] || {};
+
+            rows += `
+                <tr>
+
+                    <td>${serial}</td>
+
+                    <td>${formattedDate}</td>
+
+                    <td>
+
+                        <input
+                            type="time"
+                            class="form-control start-time"
+                            value="${rowData.startTime || ''}"
+                            onchange="calculateRow(this)"
+                        >
+
+                    </td>
+
+                    <td>
+
+                        <input
+                            type="time"
+                            class="form-control end-time"
+                            value="${rowData.endTime || ''}"
+                            onchange="calculateRow(this)"
+                        >
+
+                    </td>
+
+                    <td>
+
+                        <input
+                            type="text"
+                            class="form-control total-hours"
+                            value="${rowData.totalHours || '0'}"
+                            readonly
+                        >
+
+                    </td>
+
+                    <td>
+
+                        <input
+                            type="text"
+                            class="form-control day-salary"
+                            value="${rowData.daySalary || '0'}"
+                            readonly
+                        >
+
+                    </td>
+
+                </tr>
+            `;
+
+            serial++;
+        }
+
+        let hourlyRate = data ? data.hourlyRate : '';
+
+        document.getElementById('tableContainer').innerHTML = `
+
+            <div class="mt-4">
+
+                <div class="row mb-3">
+
+                    <div class="col-md-4">
+
+                        <label class="form-label">
+                            Hourly Rate
+                        </label>
+
+                        <input
+                            type="number"
+                            id="hourlyRate"
+                            class="form-control"
+                            value="${hourlyRate}"
+                            oninput="calculateAllSalary()"
+                        >
+
+                    </div>
+
+                </div>
+
+                <div class="table-responsive">
+
+                    <table
+                        class="table table-bordered table-striped align-middle"
+                        id="workTable"
+                    >
+
+                        <thead class="table-dark">
+
+                            <tr>
+
+                                <th>Sl No</th>
+
+                                <th>Date</th>
+
+                                <th>Start Time</th>
+
+                                <th>End Time</th>
+
+                                <th>Total Hours</th>
+
+                                <th>Day Salary</th>
+
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                            ${rows}
+
+                        </tbody>
+
+                        <tfoot>
+
+                            <tr class="table-secondary">
+
+                                <th
+                                    colspan="4"
+                                    class="text-end"
+                                >
+                                    Grand Total Hours
+                                </th>
+
+                                <th id="grandTotalHours">
+                                    0
+                                </th>
+
+                                <th id="grandTotalSalary">
+                                    0
+                                </th>
+
+                            </tr>
+
+                            
+
+                        </tfoot>
+
+                    </table>
+
+                </div>
+
+                <div class="mt-3">
+
+                    <button
+                        class="btn btn-success"
+                        onclick="saveData()"
+                    >
+                        Save
+                    </button>
+
+                    <button
+                        class="btn btn-danger ms-2"
+                        onclick="clearSessionData()"
+                    >
+                        Clear Saved Data
+                    </button>
+
+                </div>
+
+            </div>
+
+        `;
+
+        calculateGrandTotal();
+    }
+
+    function calculateRow(element){
+
+        let row = element.closest('tr');
+
+        let startTime = row.querySelector('.start-time').value;
+
+        let endTime = row.querySelector('.end-time').value;
+
+        let totalHoursField = row.querySelector('.total-hours');
+
+        if(startTime && endTime){
+
+            let start = new Date(`2000-01-01T${startTime}`);
+
+            let end = new Date(`2000-01-01T${endTime}`);
+
+            let diff = (end - start) / (1000 * 60 * 60);
+
+            if(diff < 0){
+
+                diff = 0;
+            }
+
+            totalHoursField.value = diff.toFixed(2);
+
+        }else{
+
+            totalHoursField.value = '0';
+        }
+
+        calculateDaySalary(row);
+
+        calculateGrandTotal();
+    }
+
+    function calculateDaySalary(row){
+
+        let hourlyRate = parseFloat(
+            document.getElementById('hourlyRate')?.value || 0
+        );
+
+        let totalHours = parseFloat(
+            row.querySelector('.total-hours').value || 0
+        );
+
+        let daySalary = hourlyRate * totalHours;
+
+        row.querySelector('.day-salary').value = daySalary.toFixed(2);
+    }
+
+    function calculateAllSalary(){
+
+        document.querySelectorAll('#workTable tbody tr')
+            .forEach(function(row){
+
+                calculateDaySalary(row);
+
+            });
+
+        calculateGrandTotal();
+    }
+
+    function calculateGrandTotal(){
+
+        let grandHours = 0;
+
+        let grandSalary = 0;
+
+        document.querySelectorAll('#workTable tbody tr')
+            .forEach(function(row){
+
+                grandHours += parseFloat(
+                    row.querySelector('.total-hours').value || 0
+                );
+
+                grandSalary += parseFloat(
+                    row.querySelector('.day-salary').value || 0
+                );
+
+            });
+
+        document.getElementById('grandTotalHours').innerText =
+            grandHours.toFixed(2);
+
+        document.getElementById('grandTotalSalary').innerText =
+            grandSalary.toFixed(2);
+    }
+
+    function saveData(){
+
+        let rows = {};
+
+        document.querySelectorAll('#workTable tbody tr')
+            .forEach(function(row){
+
+                let date = row.cells[1].innerText;
+
+                rows[date] = {
+
+                    startTime : row.querySelector('.start-time').value,
+
+                    endTime : row.querySelector('.end-time').value,
+
+                    totalHours : row.querySelector('.total-hours').value,
+
+                    daySalary : row.querySelector('.day-salary').value
+
+                };
+
+            });
+
+        let data = {
+
+            fromDate : document.getElementById('fromDate').value,
+
+            toDate : document.getElementById('toDate').value,
+
+            hourlyRate : document.getElementById('hourlyRate').value,
+
+            rows : rows
+
+        };
+
+        sessionStorage.setItem(
+            'salaryCalculatorData',
+            JSON.stringify(data)
+        );
+
+        alert('Data saved successfully');
+    }
+
+    function clearSessionData(){
+
+        if(confirm('Are you sure you want to clear saved data?')){
+
+            sessionStorage.removeItem('salaryCalculatorData');
+
+            location.reload();
+        }
+
+    }
+
+    window.onload = function(){
+
+        let savedData = sessionStorage.getItem(
+            'salaryCalculatorData'
+        );
+
+        if(savedData){
+
+            let data = JSON.parse(savedData);
+
+            document.getElementById('fromDate').value =
+                data.fromDate;
+
+            document.getElementById('toDate').value =
+                data.toDate;
+
+            generateTable(data);
+        }
+
+    };
+
+</script>
+
+</body>
+</html>
